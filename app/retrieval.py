@@ -1,7 +1,7 @@
-"""Permission-aware vector retrieval.
+"""Permission-aware vector retrieval over document chunks.
 
 The security rule: authorization happens INSIDE the database query, before
-ranking. We never fetch the globally closest documents and filter afterwards.
+ranking. We never fetch the globally closest chunks and filter afterwards.
 
 The caller passes a trusted user_id (later: taken from a verified login token).
 The tenant and roles are looked up from the database, never accepted from the
@@ -17,12 +17,13 @@ from app.embeddings import embed_text
 
 # Read this query top to bottom:
 #  1. `me` finds the user's tenant from the users table (trusted source).
-#  2. Only documents in that tenant are candidates.
-#  3. EXISTS keeps a document only if at least one of the user's roles is
-#     allowed on it. EXISTS answers yes/no, so a user with two roles that both
-#     allow a document still gets that document once (a JOIN would duplicate it).
-#  4. Only the surviving documents are ranked by cosine distance (<=>),
-#     and the top k are returned.
+#  2. Candidates are chunks in that tenant whose version is the document's
+#     current version (old versions are history, never searched).
+#  3. EXISTS keeps a chunk only if at least one of the user's roles is allowed
+#     on the parent document. Chunks inherit their document's permissions, so
+#     revoking a role hides every chunk at once. EXISTS answers yes/no, so two
+#     matching roles never duplicate a chunk (a JOIN would).
+#  4. Only surviving chunks are ranked by cosine distance (<=>); top k returned.
 AUTHORIZED_SEARCH_SQL = """
 WITH me AS (
     SELECT id, tenant_id
@@ -30,12 +31,19 @@ WITH me AS (
     WHERE id = %(user_id)s
 )
 SELECT
-    d.id,
-    d.content,
-    d.embedding <=> %(query_embedding)s AS distance
-FROM documents d
-JOIN me ON d.tenant_id = me.tenant_id
-WHERE d.embedding IS NOT NULL
+    c.id,
+    c.document_id,
+    d.title,
+    c.chunk_index,
+    c.content,
+    c.embedding <=> %(query_embedding)s AS distance
+FROM document_chunks c
+JOIN documents d
+  ON d.id = c.document_id
+ AND d.tenant_id = c.tenant_id
+ AND c.version = d.current_version
+JOIN me ON c.tenant_id = me.tenant_id
+WHERE c.embedding IS NOT NULL
   AND EXISTS (
         SELECT 1
         FROM document_roles dr
@@ -52,8 +60,11 @@ LIMIT %(k)s
 
 
 @dataclass
-class RetrievedDocument:
-    id: int
+class RetrievedChunk:
+    chunk_id: int
+    document_id: int
+    title: str
+    chunk_index: int
     content: str
     distance: float
 
@@ -64,18 +75,26 @@ class RetrievedDocument:
 
 
 def search_authorized(
-    conn: psycopg.Connection, user_id: int, query: str, k: int = 5
-) -> list[RetrievedDocument]:
-    """Return the top-k documents this user is allowed to see, most similar first.
+    conn: psycopg.Connection,
+    user_id: int,
+    query: str,
+    k: int = 5,
+    min_similarity: float | None = None,
+) -> list[RetrievedChunk]:
+    """Return the top-k chunks this user may see, most similar first.
 
+    min_similarity drops weak matches, so a question with no good answer in
+    the user's documents gets [] instead of irrelevant text.
     An unknown user_id, or a user with no authorized documents, gets [].
     """
     if k < 1:
         raise ValueError("k must be at least 1")
     register_vector(conn)
-    query_embedding = embed_text(query)
     rows = conn.execute(
         AUTHORIZED_SEARCH_SQL,
-        {"user_id": user_id, "query_embedding": query_embedding, "k": k},
+        {"user_id": user_id, "query_embedding": embed_text(query), "k": k},
     ).fetchall()
-    return [RetrievedDocument(id=r[0], content=r[1], distance=float(r[2])) for r in rows]
+    results = [RetrievedChunk(*row[:5], distance=float(row[5])) for row in rows]
+    if min_similarity is not None:
+        results = [r for r in results if r.similarity >= min_similarity]
+    return results
