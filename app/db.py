@@ -57,3 +57,23 @@ def get_admin_connection() -> psycopg.Connection:
     the block ends (or rolls back on error).
     """
     return _connect(_required("POSTGRES_USER"), _required("POSTGRES_PASSWORD"), autocommit=False)
+
+
+def make_app_pool(min_size: int = 1, max_size: int = 10):
+    """A pool of rag_app connections for the web server.
+
+    Opening a connection costs a network round trip and a login, so the API
+    reuses a few. Reuse is safe here because every request's tenant/user
+    context is transaction-local (see app/security.py) and is gone before the
+    connection returns to the pool.
+    """
+    from psycopg_pool import ConnectionPool
+
+    conninfo = psycopg.conninfo.make_conninfo(
+        host=os.getenv("POSTGRES_HOST", "localhost"),
+        port=os.getenv("POSTGRES_PORT", "5432"),
+        dbname=_required("POSTGRES_DB"),
+        user=_required("APP_DB_USER"),
+        password=_required("APP_DB_PASSWORD"),
+    )
+    return ConnectionPool(conninfo, min_size=min_size, max_size=max_size, kwargs={"autocommit": True}, open=False)

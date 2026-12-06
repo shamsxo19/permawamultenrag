@@ -1,5 +1,12 @@
 sentence-transformers>=6.2
 scikit-learn
 psycopg[binary]>=3.3
+psycopg-pool>=3.3
 pgvector>=0.5
 python-dotenv>=1.2
+fastapi>=0.165
+uvicorn[standard]>=0.55
+pyjwt>=2.15
+argon2-cffi>=25.1
+httpx>=0.29
+pytest>=9.2
