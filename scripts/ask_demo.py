@@ -3,8 +3,8 @@
 Run from the project root:
     python -m scripts.ask_demo hr@companya.com "How many days of annual leave does the Sales team get?"
 
-Uses Claude when ANTHROPIC_API_KEY is set in .env, otherwise the offline
-extractive stand-in (so you can see the pipeline work before adding a key).
+Uses Groq (free) when GROQ_API_KEY is set in .env, Claude when only
+ANTHROPIC_API_KEY is set, otherwise the offline extractive stand-in.
 """
 
 import sys
