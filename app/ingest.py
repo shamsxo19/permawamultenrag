@@ -2,6 +2,9 @@
 
 These are admin-side operations. The tenant and roles here come from the
 admin's own trusted context (later: their login), never from document text.
+
+They work on either connection: as rag_app inside tenant_context(), RLS's
+WITH CHECK rejects any row for a tenant other than the admin's own.
 """
 
 import psycopg
@@ -41,14 +44,17 @@ def add_document(
     """
     register_vector(conn)
     with conn.transaction():
-        doc_id = conn.execute(
+        # Take the id from the sequence first instead of INSERT ... RETURNING.
+        # Under RLS, RETURNING must pass the SELECT policies, and a brand-new
+        # document has no roles yet, so nobody is allowed to read it back.
+        doc_id = conn.execute("SELECT nextval('documents_id_seq')").fetchone()[0]
+        conn.execute(
             """
-            INSERT INTO documents (tenant_id, title, content, current_version, source)
-            VALUES (%s, %s, %s, 1, %s)
-            RETURNING id
+            INSERT INTO documents (id, tenant_id, title, content, current_version, source)
+            VALUES (%s, %s, %s, %s, 1, %s)
             """,
-            (tenant_id, title, content, source),
-        ).fetchone()[0]
+            (doc_id, tenant_id, title, content, source),
+        )
 
         role_rows = conn.execute(
             "SELECT id, name FROM roles WHERE tenant_id = %s AND name = ANY(%s)",

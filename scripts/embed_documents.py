@@ -8,12 +8,12 @@ Safe to run again: it only touches rows where embedding IS NULL.
 
 from pgvector.psycopg import register_vector
 
-from app.db import get_connection
+from app.db import get_admin_connection
 from app.embeddings import embed_texts
 
 
 def main() -> None:
-    with get_connection() as conn:
+    with get_admin_connection() as conn:
         # Teach psycopg how to send numpy arrays as pgvector 'vector' values.
         register_vector(conn)
 

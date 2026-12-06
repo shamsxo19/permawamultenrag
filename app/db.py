@@ -1,8 +1,15 @@
-"""Database connection helper.
+"""Database connection helpers.
 
-Every other module gets a Postgres connection from here, so the connection
-settings live in exactly one place. Settings are read from the .env file
-(gitignored), never hard-coded in source.
+There are two logins, on purpose:
+
+* get_connection()        -> rag_app, the restricted login the application uses.
+                             Not a superuser, owns no tables, so Row-Level
+                             Security applies to every query it runs.
+* get_admin_connection()  -> rag_user, the superuser/owner. Only for migrations,
+                             bulk loading and test harnesses. Bypasses RLS, so
+                             the application must never use it to serve users.
+
+Settings come from the .env file (gitignored), never from source code.
 """
 
 import os
@@ -22,16 +29,31 @@ def _required(name: str) -> str:
     return value
 
 
-def get_connection() -> psycopg.Connection:
-    """Open a new connection to the permission_rag database.
-
-    Use it with `with get_connection() as conn:` so the connection is closed
-    and the transaction is committed (or rolled back on error) automatically.
-    """
+def _connect(user: str, password: str, autocommit: bool) -> psycopg.Connection:
     return psycopg.connect(
         host=os.getenv("POSTGRES_HOST", "localhost"),
         port=int(os.getenv("POSTGRES_PORT", "5432")),
         dbname=_required("POSTGRES_DB"),
-        user=_required("POSTGRES_USER"),
-        password=_required("POSTGRES_PASSWORD"),
+        user=user,
+        password=password,
+        autocommit=autocommit,
     )
+
+
+def get_connection() -> psycopg.Connection:
+    """Connection for the application, as the restricted rag_app login.
+
+    autocommit=True means nothing runs in a hidden, long-lived transaction:
+    every unit of work is an explicit `with conn.transaction():` block (see
+    app/security.py), so the tenant context set inside it ends with it.
+    """
+    return _connect(_required("APP_DB_USER"), _required("APP_DB_PASSWORD"), autocommit=True)
+
+
+def get_admin_connection() -> psycopg.Connection:
+    """Owner/superuser connection. Migrations, bulk loads and tests only.
+
+    Use as `with get_admin_connection() as conn:`; the transaction commits when
+    the block ends (or rolls back on error).
+    """
+    return _connect(_required("POSTGRES_USER"), _required("POSTGRES_PASSWORD"), autocommit=False)

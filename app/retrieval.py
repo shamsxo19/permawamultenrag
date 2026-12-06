@@ -3,9 +3,14 @@
 The security rule: authorization happens INSIDE the database query, before
 ranking. We never fetch the globally closest chunks and filter afterwards.
 
-The caller passes a trusted user_id (later: taken from a verified login token).
-The tenant and roles are looked up from the database, never accepted from the
-client.
+The caller passes a TrustedUser (later: built from a verified login token).
+Roles are looked up from the database, never accepted from the client.
+
+Two walls, on purpose (defense in depth):
+  1. This query filters by tenant and role itself.
+  2. It runs as rag_app inside tenant_context(), so Postgres Row-Level
+     Security applies the same rules again. If this query ever lost its
+     filters, RLS would still hide other tenants and unauthorized documents.
 """
 
 from dataclasses import dataclass
@@ -14,6 +19,7 @@ import psycopg
 from pgvector.psycopg import register_vector
 
 from app.embeddings import embed_text
+from app.security import TrustedUser, tenant_context
 
 # Read this query top to bottom:
 #  1. `me` finds the user's tenant from the users table (trusted source).
@@ -76,7 +82,7 @@ class RetrievedChunk:
 
 def search_authorized(
     conn: psycopg.Connection,
-    user_id: int,
+    user: TrustedUser,
     query: str,
     k: int = 5,
     min_similarity: float | None = None,
@@ -85,15 +91,17 @@ def search_authorized(
 
     min_similarity drops weak matches, so a question with no good answer in
     the user's documents gets [] instead of irrelevant text.
-    An unknown user_id, or a user with no authorized documents, gets [].
+    An unknown user, or one with no authorized documents, gets [].
     """
     if k < 1:
         raise ValueError("k must be at least 1")
     register_vector(conn)
-    rows = conn.execute(
-        AUTHORIZED_SEARCH_SQL,
-        {"user_id": user_id, "query_embedding": embed_text(query), "k": k},
-    ).fetchall()
+    query_embedding = embed_text(query)  # embed before opening the transaction
+    with tenant_context(conn, user):
+        rows = conn.execute(
+            AUTHORIZED_SEARCH_SQL,
+            {"user_id": user.user_id, "query_embedding": query_embedding, "k": k},
+        ).fetchall()
     results = [RetrievedChunk(*row[:5], distance=float(row[5])) for row in rows]
     if min_similarity is not None:
         results = [r for r in results if r.similarity >= min_similarity]

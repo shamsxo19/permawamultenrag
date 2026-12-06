@@ -11,14 +11,14 @@ import json
 import time
 from pathlib import Path
 
-from app.db import get_connection
+from app.db import get_admin_connection
 from app.ingest import add_document, chunk_missing_documents
 
 DATASET = Path("data/generated/synthetic_docs.json")
 
 
 def main() -> None:
-    with get_connection() as conn:
+    with get_admin_connection() as conn:
         n = chunk_missing_documents(conn)
         print(f"Chunked {n} existing document(s) that had no chunks.")
 
