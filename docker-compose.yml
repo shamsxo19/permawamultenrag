@@ -1,8 +1,11 @@
 services:
   db:
     image: pgvector/pgvector:pg17
-    container_name: permission-rag-db
+    container_name: ${DB_CONTAINER:-permission-rag-db}
     restart: unless-stopped
+    # Docker's default 64 MB of shared memory is too small for parallel
+    # queries and parallel vector index builds.
+    shm_size: 512mb
 
     # Values come from the .env file next to this file (never committed).
     environment:
@@ -11,10 +14,22 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
 
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # On the FIRST start with an empty volume, Postgres runs every .sql file
+      # here in name order (00_extensions.sql ... 06_audit_logs.sql). Later
+      # starts skip this, so existing data is never touched.
+      - ./db:/docker-entrypoint-initdb.d:ro
+
+    # TCP check on purpose: while the init scripts run, Postgres only listens
+    # on a local socket, so this stays unhealthy until the migrations are done.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
 
 volumes:
   postgres_data:

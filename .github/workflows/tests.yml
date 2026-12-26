@@ -1,0 +1,43 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies (CPU-only PyTorch)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: Cache the embedding model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-all-MiniLM-L6-v2
+
+      # Same one command a new developer runs: creates .env with random
+      # secrets, starts Postgres (which applies db/*.sql), loads the dataset.
+      - name: Set up database and data
+        run: python -m scripts.setup
+
+      - name: API and security tests
+        run: pytest
+
+      - name: RLS attacks
+        run: python -m scripts.verify_rls
+
+      - name: Retrieval leak checks
+        run: python -m scripts.verify_retrieval
+
