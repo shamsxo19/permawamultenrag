@@ -1,0 +1,62 @@
+{
+  "dataset": {
+    "documents": 500,
+    "tenants": 2
+  },
+  "quality_as_admin": {
+    "questions": 500,
+    "hit@1": 0.678,
+    "hit@3": 0.914,
+    "hit@5": 0.984,
+    "hit@10": 0.998,
+    "mrr@10": 0.7996,
+    "context@6": 0.982
+  },
+  "quality_as_narrowest_user": {
+    "questions": 500,
+    "hit@1": 0.68,
+    "hit@3": 0.916,
+    "hit@5": 0.984,
+    "hit@10": 0.998,
+    "mrr@10": 0.8013,
+    "context@6": 0.982
+  },
+  "leak_check": {
+    "queries": 3030,
+    "chunks_checked": 30300,
+    "leaked_chunks": 0,
+    "cross_tenant_leaks": 0,
+    "unknown_user_results": 0,
+    "per_user": {
+      "hr@companya.com": {
+        "readable_documents": 100,
+        "leaked_chunks": 0
+      },
+      "finance@companya.com": {
+        "readable_documents": 111,
+        "leaked_chunks": 0
+      },
+      "admin@companya.com": {
+        "readable_documents": 252,
+        "leaked_chunks": 0
+      },
+      "hr@companyb.com": {
+        "readable_documents": 88,
+        "leaked_chunks": 0
+      },
+      "engineering@companyb.com": {
+        "readable_documents": 140,
+        "leaked_chunks": 0
+      },
+      "admin@companyb.com": {
+        "readable_documents": 251,
+        "leaked_chunks": 0
+      }
+    }
+  },
+  "search_latency_ms": {
+    "note": "end to end: embed the question + authorized vector search, exact (no ANN index)",
+    "p50": 28.0,
+    "p95": 63.6
+  }
+}

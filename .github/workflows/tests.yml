@@ -41,3 +41,5 @@ jobs:
       - name: Retrieval leak checks
         run: python -m scripts.verify_retrieval
 
+      - name: Retrieval eval (fails on any leak)
+        run: python -m scripts.eval_retrieval
