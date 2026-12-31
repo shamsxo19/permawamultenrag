@@ -1,0 +1,86 @@
+{
+  "extra_documents": 6000,
+  "chunks": {
+    "Company A": 617,
+    "Company B": 15270
+  },
+  "total_chunks": 15887,
+  "k": 5,
+  "queries": 900,
+  "configs": {
+    "exact": {
+      "p50_ms": 29.23,
+      "p95_ms": 102.21,
+      "recall_at_k_vs_exact": 1.0,
+      "short_results": 0,
+      "leaked_chunks": 0,
+      "p50_ms_by_user": {
+        "hr@companya.com": 13.72,
+        "finance@companya.com": 14.64,
+        "admin@companya.com": 14.4,
+        "hr@companyb.com": 46.07,
+        "engineering@companyb.com": 30.64,
+        "admin@companyb.com": 76.81
+      },
+      "short_by_tenant": {
+        "Company A": 0,
+        "Company B": 0
+      }
+    },
+    "hnsw": {
+      "p50_ms": 29.39,
+      "p95_ms": 100.23,
+      "recall_at_k_vs_exact": 1.0,
+      "short_results": 0,
+      "leaked_chunks": 0,
+      "p50_ms_by_user": {
+        "hr@companya.com": 13.99,
+        "finance@companya.com": 11.46,
+        "admin@companya.com": 12.43,
+        "hr@companyb.com": 39.5,
+        "engineering@companyb.com": 49.6,
+        "admin@companyb.com": 85.71
+      },
+      "short_by_tenant": {
+        "Company A": 0,
+        "Company B": 0
+      }
+    },
+    "hnsw+iter": {
+      "p50_ms": 22.99,
+      "p95_ms": 52.0,
+      "recall_at_k_vs_exact": 1.0,
+      "short_results": 0,
+      "leaked_chunks": 0,
+      "p50_ms_by_user": {
+        "hr@companya.com": 8.16,
+        "finance@companya.com": 8.94,
+        "admin@companya.com": 8.33,
+        "hr@companyb.com": 24.74,
+        "engineering@companyb.com": 30.2,
+        "admin@companyb.com": 50.31
+      },
+      "short_by_tenant": {
+        "Company A": 0,
+        "Company B": 0
+      }
+    }
+  },
+  "index_build_seconds": 7.8,
+  "index_used_by_planner": {
+    "hr@companya.com": false,
+    "finance@companya.com": false,
+    "admin@companya.com": false,
+    "hr@companyb.com": false,
+    "engineering@companyb.com": false,
+    "admin@companyb.com": false
+  },
+  "readable_chunks_by_user": {
+    "hr@companya.com": 268,
+    "finance@companya.com": 267,
+    "admin@companya.com": 617,
+    "hr@companyb.com": 6587,
+    "engineering@companyb.com": 7559,
+    "admin@companyb.com": 15270
+  }
+}
